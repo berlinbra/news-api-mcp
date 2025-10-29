@@ -8,7 +8,7 @@ WORKDIR /app
 COPY pyproject.toml /app/
 
 # Install dependencies
-RUN pip install uvicorn 'httpx>=0.28.1' 'mcp>=1.1.2'
+RUN pip install uvicorn 'httpx>=0.28.1' 'mcp>=1.19.0'
 
 # Copy the rest of the application code
 COPY src/ /app/src/

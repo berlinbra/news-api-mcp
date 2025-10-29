@@ -6,6 +6,8 @@ import mcp.types as types
 from mcp.server import NotificationOptions, Server
 import mcp.server.stdio
 import os
+import uvicorn
+from mcp.server import streamable_http as stream_http
 
 # Import functions from tools.py
 from .tools import (
@@ -307,19 +309,31 @@ async def handle_call_tool(
         return [types.TextContent(type="text", text=f"Unknown tool: {name}")]
 
 async def main():
-    async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
-        await server.run(
-            read_stream,
-            write_stream,
-            InitializationOptions(
-                server_name="news_api",
-                server_version="0.1.0",
-                capabilities=server.get_capabilities(
-                    notification_options=NotificationOptions(),
-                    experimental_capabilities={},
+    transport = stream_http.StreamableHTTPServerTransport(mcp_session_id=None)
+
+    async def app(scope, receive, send):
+        await transport.handle_request(scope, receive, send)
+
+    async with transport.connect() as (read_stream, write_stream):
+        server_task = asyncio.create_task(
+            server.run(
+                read_stream,
+                write_stream,
+                InitializationOptions(
+                    server_name="news_api",
+                    server_version="0.1.0",
+                    capabilities=server.get_capabilities(
+                        notification_options=NotificationOptions(),
+                        experimental_capabilities={},
+                    ),
                 ),
-            ),
+            )
         )
+
+        config = uvicorn.Config(app, host="0.0.0.0", port=8000)
+        uvicorn_server = uvicorn.Server(config)
+        await uvicorn_server.serve()
+        await server_task
 
 # This is needed if you'd like to connect to a custom client
 if __name__ == "__main__":
